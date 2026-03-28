@@ -231,6 +231,21 @@ RUN --mount=type=cache,id=openclaw-bookworm-apt-cache,target=/var/cache/apt,shar
         docker-ce-cli docker-compose-plugin; \
     fi
 
+# Optionally install Python pip and Playwright for web scraping.
+# Build with: docker build --build-arg OPENCLAW_INSTALL_PLAYWRIGHT=1 ...
+# Installs python3-pip, playwright, and Chromium browser with dependencies.
+ARG OPENCLAW_INSTALL_PLAYWRIGHT=""
+RUN --mount=type=cache,id=openclaw-bookworm-apt-cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,id=openclaw-bookworm-apt-lists,target=/var/lib/apt,sharing=locked \
+    if [ -n "$OPENCLAW_INSTALL_PLAYWRIGHT" ]; then \
+      apt-get update && \
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        python3-pip python3-dev && \
+      pip install playwright --break-system-packages && \
+      playwright install chromium && \
+      chown -R node:node /home/node/.cache/ms-playwright 2>/dev/null || true; \
+    fi
+
 # Expose the CLI binary without requiring npm global writes as non-root.
 RUN ln -sf /app/openclaw.mjs /usr/local/bin/openclaw \
  && chmod 755 /app/openclaw.mjs
